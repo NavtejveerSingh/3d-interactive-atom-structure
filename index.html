@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Electron orbital atom</title>
+<meta name="claude:search" content="Interactive 3D atom that shows electrons as standing waves. Each s, p, d or f orbital is a glowing 3D wave that swells and swaps between orange and blue phases while its nodes stay still. Pick any of 118 elements, isolate an orbital, cut it open, change the speed, or switch to the de Broglie ring model or a classical view with electrons circling in shells or gliding along orbital paths. Dark screen. Also: atomic orbital viewer, electron wavefunction simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b0c0e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atom"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>@font-face{font-family:"Familjen Grotesk";src:url(font.woff2) format("woff2");font-weight:400 700;font-display:swap}</style>
+<style>
+:root{color-scheme:dark;--bg:#0b0c0e;--panel:#17191d;--line:#31353c;--ink:#f4f2ec;--soft:#b4b6ba;--s:#ffd45e;--p:#ff6a5e;--d:#4cc4ff;--f:#7fe08a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Familjen Grotesk",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#head{position:absolute;left:16px;top:12px;right:16px;pointer-events:none;z-index:1}
+h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:700}
+#conf{margin:4px 0 0;color:var(--soft);font-size:15px;max-width:36em}
+#conf sup{line-height:0}
+#msg{position:absolute;inset:auto 16px 45%;text-align:center;color:var(--soft)}
+#tools{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:6px;z-index:1}
+#tools button{padding:0 11px;white-space:nowrap;background:#17191de0}#tools button[hidden]{display:none}
+#tools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#view{display:flex}#view button:first-child{border-radius:10px 0 0 10px}#view button+button{border-left:0;border-radius:0}#view button:last-child{border-radius:0 10px 10px 0}
+</style>
+<main id="stage">
+<div id="head"><h1 id="name">Uranium</h1><p id="conf">92 electrons</p></div>
+<p id="msg">Building the atom…</p>
+<div id="tools"><div id="view" role="group" aria-label="Model"><button id="vwave" aria-pressed="true">Wave</button><button id="vring" aria-pressed="false">de Broglie</button><button id="vpath" aria-pressed="false">Electrons</button></div><button id="cut" aria-pressed="false">Cut open</button><button id="real" aria-pressed="false">True scale</button></div>
+</main>
+<style>
+#panel{background:var(--panel);padding:12px 16px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#el{display:grid;grid-template-columns:48px 1fr 48px 68px;gap:8px}
+#el select{padding:0 12px;font-size:16px;font-weight:500;background:var(--bg)}#el button{background:var(--bg);font-size:20px}#el #tour{font-size:16px}#el [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#subs{display:flex;gap:6px;overflow-x:auto;padding:3px;margin:-3px;scrollbar-width:none}
+#subs button{flex:none;min-width:48px;padding:0 11px;background:var(--bg);color:var(--c,var(--ink));font-weight:700}
+#subs button[aria-pressed=true]{background:var(--c,var(--ink));color:#0b0c0e;border-color:transparent}
+#box{display:flex;gap:6px;overflow-x:auto;padding:3px;margin:-3px}#box:empty{display:none}
+#box button{flex:1 0 auto;min-width:44px;max-width:120px;padding:3px 8px;line-height:1.2;background:var(--bg);border-color:var(--c)}
+#box button[aria-pressed=true]{background:var(--c);color:#0b0c0e}
+#box b{display:block;font-size:18px;letter-spacing:1px}#box span{font-size:13px;white-space:nowrap}
+#run{display:grid;grid-template-columns:84px auto 1fr 48px;gap:10px;align-items:center}
+#run button{background:var(--bg)}#run label{font-weight:500}#run output{text-align:right;font-variant-numeric:tabular-nums}
+#speed{width:100%;height:44px;margin:0;accent-color:var(--ink);background:none}
+#info,#note{margin:0;font-size:15px}#note{font-size:13px;color:var(--soft)}
+#info i{font-style:normal;font-weight:700}
+@media(min-width:900px){body{flex-direction:row}#panel{width:380px;align-content:start;padding:20px;gap:18px;overflow:auto}#subs,#box{flex-wrap:wrap}#info{font-size:16px}#note{font-size:14px}}
+@media(max-height:700px) and (max-width:899px){#note{display:none}}
+</style>
+<section id="panel" aria-label="Controls">
+<div id="el"><button id="prev" aria-label="Previous element">−</button><select id="pick" aria-label="Element"></select><button id="next" aria-label="Next element">+</button><button id="tour" aria-pressed="false">Tour</button></div>
+<div id="subs" role="group" aria-label="What to show"></div>
+<div id="box" role="group" aria-label="Orbitals"></div>
+<div id="run"><button id="play">Pause</button><label for="speed">Speed</label><input id="speed" type="range" min="-3" max="2" step="0.25" value="0"><output id="spd" for="speed">1×</output></div>
+<p id="info"></p>
+<p id="note"></p>
+</section>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const EL='H Hydrogen,He Helium,Li Lithium,Be Beryllium,B Boron,C Carbon,N Nitrogen,O Oxygen,F Fluorine,Ne Neon,Na Sodium,Mg Magnesium,Al Aluminium,Si Silicon,P Phosphorus,S Sulfur,Cl Chlorine,Ar Argon,K Potassium,Ca Calcium,Sc Scandium,Ti Titanium,V Vanadium,Cr Chromium,Mn Manganese,Fe Iron,Co Cobalt,Ni Nickel,Cu Copper,Zn Zinc,Ga Gallium,Ge Germanium,As Arsenic,Se Selenium,Br Bromine,Kr Krypton,Rb Rubidium,Sr Strontium,Y Yttrium,Zr Zirconium,Nb Niobium,Mo Molybdenum,Tc Technetium,Ru Ruthenium,Rh Rhodium,Pd Palladium,Ag Silver,Cd Cadmium,In Indium,Sn Tin,Sb Antimony,Te Tellurium,I Iodine,Xe Xenon,Cs Caesium,Ba Barium,La Lanthanum,Ce Cerium,Pr Praseodymium,Nd Neodymium,Pm Promethium,Sm Samarium,Eu Europium,Gd Gadolinium,Tb Terbium,Dy Dysprosium,Ho Holmium,Er Erbium,Tm Thulium,Yb Ytterbium,Lu Lutetium,Hf Hafnium,Ta Tantalum,W Tungsten,Re Rhenium,Os Osmium,Ir Iridium,Pt Platinum,Au Gold,Hg Mercury,Tl Thallium,Pb Lead,Bi Bismuth,Po Polonium,At Astatine,Rn Radon,Fr Francium,Ra Radium,Ac Actinium,Th Thorium,Pa Protactinium,U Uranium,Np Neptunium,Pu Plutonium,Am Americium,Cm Curium,Bk Berkelium,Cf Californium,Es Einsteinium,Fm Fermium,Md Mendelevium,No Nobelium,Lr Lawrencium,Rf Rutherfordium,Db Dubnium,Sg Seaborgium,Bh Bohrium,Hs Hassium,Mt Meitnerium,Ds Darmstadtium,Rg Roentgenium,Cn Copernicium,Nh Nihonium,Fl Flerovium,Mc Moscovium,Lv Livermorium,Ts Tennessine,Og Oganesson'.split(',').map(s=>s.split(' '));
+const ORDER='1s 2s 2p 3s 3p 4s 3d 4p 5s 4d 5p 6s 4f 5d 6p 7s 5f 6d 7p'.split(' ');
+// Measured ground states that break the simple filling order
+const ODD={24:'3d5 4s1',29:'3d10 4s1',41:'4d4 5s1',42:'4d5 5s1',44:'4d7 5s1',45:'4d8 5s1',46:'4d10 5s0',47:'4d10 5s1',57:'4f0 5d1',58:'4f1 5d1',64:'4f7 5d1',78:'5d9 6s1',79:'5d10 6s1',89:'5f0 6d1',90:'5f0 6d2',91:'5f2 6d1',92:'5f3 6d1',93:'5f4 6d1',96:'5f7 6d1',103:'6d0 7p1'};
+const COL={s:'#ffd45e',p:'#ff6a5e',d:'#4cc4ff',f:'#7fe08a'},POS='#ff8a3c',NEG='#3fa9ff';
+// Angular part of each wave: label, formula (the same text runs in JS and on the graphics card), description
+const ANG=[
+ [['s','1.0','a sphere']],
+ [['x','x','two lobes along one flat axis'],['y','y','two lobes along the other flat axis'],['z','z','two lobes, one above and one below the nucleus']],
+ [['xy','x*y','a four-lobed clover'],['xz','x*z','an upright four-lobed clover'],['yz','y*z','an upright four-lobed clover'],['x²−y²','(x*x-y*y)*0.5','a four-lobed clover'],['z²','3.0*z*z-1.0','two upright lobes with a ring around the waist']],
+ [['z³','z*(5.0*z*z-3.0)','two upright lobes with two rings'],['xz²','x*(5.0*z*z-1.0)','six lobes'],['yz²','y*(5.0*z*z-1.0)','six lobes'],['xyz','x*y*z','eight lobes, one toward each corner of a cube'],['z(x²−y²)','z*(x*x-y*y)','eight lobes'],['x(x²−3y²)','x*(x*x-3.0*y*y)','six lobes in a flat star'],['y(3x²−y²)','y*(3.0*x*x-y*y)','six lobes in a flat star']]];
+const BEST=[0,2,4,3];
+for(const L of ANG)for(const o of L){o.f=new Function('x','y','z','return '+o[1]);o.tip=0;
+  for(let i=0;i<=60;i++)for(let j=0;j<120;j++){const a=i/60*Math.PI,b=j/60*Math.PI;o.tip=Math.max(o.tip,Math.abs(o.f(Math.sin(a)*Math.cos(b),Math.sin(a)*Math.sin(b),Math.cos(a))))}}
+const rnd=Math.random;
+function config(Z){
+  let left=Z;const c={};
+  for(const k of ORDER){const cap=4*'spdf'.indexOf(k[1])+2,t=Math.min(cap,left);if(t)c[k]=t;left-=t}
+  if(ODD[Z])for(const t of ODD[Z].split(' ')){const k=t.slice(0,2),v=+t.slice(2);if(v)c[k]=v;else delete c[k]}
+  return ORDER.filter(k=>c[k]).map(k=>({k,n:+k[0],l:'spdf'.indexOf(k[1]),e:c[k]}));
+}
+// Slater's rules: how strongly each subshell feels the nucleus -> its average radius (in bohr)
+const NS=[0,1,2,3,3.7,4,4.2,4.3],grp=s=>s.n*10+(s.l<2?0:s.l);
+function meanR(s,all,Z){
+  let sh=0;for(const t of all){const g=grp(t),h=grp(s),e=t===s?t.e-1:t.e;
+    if(g===h)sh+=e*(s.n===1?.3:.35);else if(g<h)sh+=e*(s.l<2&&t.n===s.n-1?.85:1)}
+  return (NS[s.n]+.5)*NS[s.n]/Math.max(Z-sh,.8);
+}
+
+
+// Radial part of the wave as a strip of 512 values from the nucleus out to where 97% of the electron lies.
+// Each layer between nodes is scaled to the same peak, otherwise the outer ones would be too faint to see.
+function radial(n,l){
+  const N=3000,max=4*n+22,a=2*l+1,k=n-l-1,R=[],W=[0];let sum=0;
+  const val=x=>{let L0=1,L1=1+a-x,L=k?L1:1;for(let j=1;j<k;j++){L=((2*j+1+a-x)*L1-(j+a)*L0)/(j+1);L0=L1;L1=L}return Math.pow(x,l)*Math.exp(-x/2)*L};
+  for(let i=0;i<=N;i++){const x=i/N*max,v=val(x);sum+=v*v*x*x;W[i]=sum}
+  let e=0;while(W[e]<.97*sum)e++;const end=e/N*max,M=512;
+  for(let i=0;i<M;i++)R.push(val(i/(M-1)*end));
+  for(let i=0;i<M;){let j=i,p=0;while(j<M&&(R[j]<0)===(R[i]<0)){p=Math.max(p,Math.abs(R[j]));j++}for(;i<j;i++)R[i]/=p||1}
+  const D=new Uint8Array(M*4);R.forEach((v,i)=>{D[i*4]=Math.round(127.5+v*127.5)});
+  const t=new THREE.DataTexture(D,M,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+}
+
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const st=Object.assign({Z:92,sub:'3d',m:4,ring:3,view:'wave',cl:'bohr',cm:null,play:!calm,cut:false,real:false,speed:0},window.claude?.hot?.data||{});
+let tour=false,tourT=0,ti=0,subs=[],Rm=1,pw=st.real?1:.3,fly=null,T=0,nuc=null;
+let ren;
+try{ren=new THREE.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='This device could not start 3D graphics, so the atom can’t be drawn here.';throw e}
+$('msg').remove();let dpr=Math.min(devicePixelRatio,1.5);
+ren.setPixelRatio(dpr);ren.setClearColor('#0b0c0e');$('stage').prepend(ren.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.05,400),ctl=new THREE.OrbitControls(cam,ren.domElement);
+cam.position.set(14,11,25);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=11;ctl.maxDistance=90;ctl.autoRotate=!calm;ctl.autoRotateSpeed=.6;
+ctl.addEventListener('start',()=>{fly=null});
+scene.add(new THREE.HemisphereLight('#fff','#445',1));const sun=new THREE.DirectionalLight('#fff',.8);sun.position.set(4,8,6);scene.add(sun);
+const col=c=>({value:new THREE.Color(c)});
+
+// One orbital: walk a ray through the wave and add up its glow. psi = radial part x angular part x cos(time)
+const vol=new THREE.Mesh(new THREE.SphereGeometry(10.4,40,28),null);vol.renderOrder=2;scene.add(vol);
+const vU={R:{value:null},c:{value:1},cut:{value:0},fw:{value:new THREE.Vector3()},A:col(POS),B:col(NEG)};
+const volMat=ang=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,side:THREE.BackSide,uniforms:vU,
+ vertexShader:'varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform sampler2D R;uniform float c,cut;uniform vec3 fw,A,B;varying vec3 w;
+ float psi(vec3 p){float r=length(p);if(r>10.)return 0.;vec3 n=p/max(r,1e-4);float x=n.x,y=n.z,z=n.y;
+  float e=smoothstep(10.,8.6,r);return e*(texture2D(R,vec2(r/10.*.998+.001,.5)).r*2.-1.004)*(${ang[1]})/${ang.tip.toFixed(5)};}
+ void main(){vec3 o=cameraPosition,d=normalize(w-o);float b=dot(o,d),q=b*b-dot(o,o)+100.;if(q<0.)discard;q=sqrt(q);
+  float a=max(0.,-b-q),z=-b+q;if(cut>.5){float k=dot(fw,d);a=max(a,-dot(o,fw)/k);if(a>=z)discard;}
+  const int N=72;float h=(z-a)/float(N),t=a+h*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 C=vec3(0.);float K=1.;
+  for(int i=0;i<N;i++){vec3 p=o+d*t;float v=psi(p),m=abs(v),g=smoothstep(.22,.46,m*abs(c)),s=smoothstep(.22,.46,m);
+   if(s>.001){float lit=clamp(.62+1.5*(m-abs(psi(p+vec3(.35,.7,.35)))),.28,1.5);
+    vec3 e=mix(vec3(.5),(v*c>0.?A:B)*lit,g/(g+.05));float al=1.-exp(-(g*2.4+s*.04)*h);C+=K*al*e;K*=1.-al;if(K<.02)break;}
+   t+=h;}
+  gl_FragColor=vec4(C,1.-K);}`,
+ blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});
+const mats={},tex={};
+
+// Whole atom: one see-through wave surface per subshell, nested
+const shells=new THREE.Group();scene.add(shells);const DIR=new THREE.SphereGeometry(1,96,64);
+function shell(s,si){
+  const o=ANG[s.l][Math.min(BEST[s.l],s.e-1)],g=DIR.clone(),p=g.attributes.position,Y=new Float32Array(p.count);
+  for(let i=0;i<p.count;i++)Y[i]=o.f(p.getX(i),p.getZ(i),p.getY(i))/o.tip;
+  g.setAttribute('Y',new THREE.BufferAttribute(Y,1));
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,extensions:{derivatives:true},
+   uniforms:{D:{value:1},c:{value:1},k:col(COL[s.k[1]]),op:{value:s.l?.27:.17}},
+   vertexShader:'attribute float Y;uniform float D,c;varying float y;varying vec3 v;void main(){y=Y;vec4 q=modelViewMatrix*vec4(position*D*pow(abs(Y),.7)*(.8+.2*abs(c)),1.);v=q.xyz;gl_Position=projectionMatrix*q;}',
+   fragmentShader:'uniform float c,op;uniform vec3 k;varying float y;varying vec3 v;void main(){vec3 n=normalize(cross(dFdx(v),dFdy(v)));float f=pow(1.-abs(dot(n,normalize(v))),2.2);float s=y*c;vec3 q=s>0.?k:mix(k,vec3(1.),.65)*.75;gl_FragColor=vec4(q,op*(f+.06)*(.08+.92*abs(c)));}'}));
+  m.frustumCulled=false;m.s=s;m.w=1.5/Math.sqrt(s.n);m.ph=si*.7;shells.add(m);
+}
+
+// de Broglie rings: a wave bent round a circle, moving up and down in place
+const rings=new THREE.Group();scene.add(rings);
+const dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.arc(16,16,14,0,7);x.fill();const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t})();
+function ring(N,R,A,w){
+  const S=420,K=10,P=new Float32Array((S+1)*(K+1)*2),I=[];
+  for(let i=0;i<=S;i++)for(let j=0;j<=K;j++){const q=i*(K+1)+j;P[q*2]=i/S;P[q*2+1]=j/K;if(i<S&&j<K)I.push(q,q+1,q+K+1,q+1,q+K+2,q+K+1)}
+  const mk=(fade,sgn)=>{const g=new THREE.BufferGeometry();g.setAttribute('u',new THREE.BufferAttribute(P,2));g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(P.length/2*3),3));g.setIndex(I);
+    const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:fade<1,depthWrite:fade===1,side:THREE.DoubleSide,uniforms:{N:{value:N},R:{value:R},A:{value:A*sgn},w:{value:w*(fade<1?.35:1)},c:{value:1},f:{value:fade},P:col(POS),Q:col(NEG)},
+     vertexShader:'attribute vec2 u;uniform float N,R,A,w,c;varying float h;varying float l;void main(){float a=u.x*6.2831853,b=u.y*6.2831853;h=cos(N*a)*c*sign(A);float y=A*c*cos(N*a),s=-A*c*N*sin(N*a)/R;vec3 r=vec3(cos(a),0.,sin(a)),t=normalize(vec3(-sin(a),s,cos(a))),n=cross(t,r),o=r*cos(b)+n*sin(b);l=.62+.5*dot(o,normalize(vec3(.3,.9,.4)));gl_Position=projectionMatrix*modelViewMatrix*vec4(r*R+vec3(0.,y,0.)+o*w,1.);}',
+     fragmentShader:'uniform vec3 P,Q;uniform float f;varying float h;varying float l;void main(){gl_FragColor=vec4(mix(Q,P,smoothstep(-.12,.12,h))*l,f);}'}));
+    m.frustumCulled=false;rings.add(m);return m};
+  mk(1,1);if(A>1)mk(.4,-1).still=true,mk(.4,1).still=true;
+  const pts=(a,size,color,op)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));rings.add(new THREE.Points(g,new THREE.PointsMaterial({map:dotTex,size,color,transparent:true,opacity:op,alphaTest:.3,depthTest:false})));rings.children[rings.children.length-1].renderOrder=3};
+  const base=[],nd=[],D=Math.round(R*14);for(let i=0;i<D;i++){const a=i/D*2*Math.PI;base.push(R*Math.cos(a),0,R*Math.sin(a))}
+  for(let i=0;i<2*N;i++){const a=(i+.5)*Math.PI/N;if(a<2*Math.PI)nd.push(R*Math.cos(a),0,R*Math.sin(a))}
+  pts(base,.2,'#a9adb5',.9);if(A>1)pts(nd,.75,'#ffffff',1);
+}
+// Classical view: electrons moving steadily along closed curves
+const orbit=new THREE.Group();scene.add(orbit);const ePx={value:1},MAXE=118,TR=48;let movers=[];
+const X=[1,0,0],Y=[0,1,0],Z3=[0,0,1],dg=(a,b)=>{const v=a.map((q,i)=>q+b[i]),h=Math.hypot(...v);return v.map(q=>q/h)},ng=a=>a.map(q=>-q),
+ az=d=>[Math.cos(d*Math.PI/180),Math.sin(d*Math.PI/180),0],xy=dg(X,Y),yx=dg(X,ng(Y));
+const GUIDE={s:[],x:[[X,Y],[X,Z3]],y:[[Y,Z3],[X,Y]],z:[[X,Z3],[Y,Z3]],
+ xy:[[X,Y],[xy,Z3],[yx,Z3]],xz:[[X,Z3],[dg(X,Z3),Y],[dg(X,ng(Z3)),Y]],yz:[[Y,Z3],[dg(Y,Z3),X],[dg(Y,ng(Z3)),X]],'x²−y²':[[X,Y],[X,Z3],[Y,Z3]],'z²':[[X,Z3],[Y,Z3],0],
+ 'z³':[[X,Z3],[Y,Z3],.447,-.447],'xz²':[[X,Z3],[X,Y]],'yz²':[[Y,Z3],[X,Y]],xyz:[[xy,Z3],[yx,Z3]],'z(x²−y²)':[[X,Z3],[Y,Z3]],
+ 'x(x²−3y²)':[[X,Y],[X,Z3],[az(60),Z3],[az(120),Z3]],'y(3x²−y²)':[[X,Y],[az(30),Z3],[Y,Z3],[az(150),Z3]]};
+const eG=new THREE.BufferGeometry(),eP=new Float32Array(MAXE*3),eC=new Float32Array(MAXE*3),tG=new THREE.BufferGeometry(),tP=new Float32Array(MAXE*TR*6),tC=new Float32Array(MAXE*TR*6);
+for(const[q,p,c]of[[eG,eP,eC],[tG,tP,tC]]){q.setAttribute('position',new THREE.BufferAttribute(p,3));q.setAttribute('color',new THREE.BufferAttribute(c,3))}
+const eMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:true,depthTest:false,uniforms:{px:ePx,sz:{value:.5}},
+ vertexShader:`uniform float px,sz;varying vec3 c;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(sz*px/-m.z,7.,46.);gl_Position=projectionMatrix*m;}`,
+ fragmentShader:`varying vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float core=smoothstep(.5,.36,d);gl_FragColor=vec4(mix(c,vec3(1.),core*.85),max(core,.55*pow(1.-d,1.6)));}`});
+const eDots=new THREE.Points(eG,eMat),trail=new THREE.LineSegments(tG,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+eDots.frustumCulled=trail.frustumCulled=false;eDots.renderOrder=4;trail.renderOrder=3;scene.add(eDots,trail);
+function track(fn,color,dots,N=2400){ // evenly spaced points, so electrons keep a steady speed
+  const T=[],L=[0];for(let i=0;i<=N;i++){const p=fn(i/N*2*Math.PI);if(i)L.push(L[i-1]+Math.hypot(p[0]-T[i-1][0],p[1]-T[i-1][1],p[2]-T[i-1][2]));T.push(p)}
+  const len=L[N],M=Math.max(6,Math.round(len/.4))*6,P=new Float32Array(M*3),D=[];let j=0;
+  for(let i=0;i<M;i++){while(L[j+1]<i/M*len)j++;P.set(T[j],i*3);if(i%6===0)D.push(...T[j])}
+  if(dots){const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(D,3));orbit.add(new THREE.Points(q,new THREE.PointsMaterial({map:dotTex,size:dots*1.35,color,transparent:true,opacity:.95,alphaTest:.05,depthWrite:false})))}
+  return{P,M,len};
+}
+function electrons(){
+  wipe(orbit);movers=[];if(st.view!=='path')return;
+  if(st.cl==='bohr'){const M=maxN();
+    for(let n=1;n<=M;n++){const c=subs.filter(s=>s.n===n).reduce((a,s)=>a+s.e,0),R=1.4+8.2*n/M,p=track(t=>[R*Math.cos(t),0,R*Math.sin(t)],'#8b8f97',.16);
+      for(let j=0;j<c;j++)movers.push({p,t:j/c+n*.13,v:7/Math.sqrt(n),back:Math.min(3,p.len/c*.6,p.len*.3),c:new THREE.Color('#5cc8ff')})}
+    return}
+  const all=st.cl==='',S=all?subs:subs.filter(s=>s.k===st.cl),rm=1.12*Math.max(...S.map(s=>s.mean)),e=all&&!st.real?.3:1;
+  S.forEach((s,si)=>{const D=10*Math.pow(s.mean/rm,e);ANG[s.l].forEach((a,k)=>{const h=holds(s,k);if(!h||(!all&&st.cm!==null&&st.cm!==k))return;
+    const c=new THREE.Color(COL[s.k[1]]),m=ANG[s.l].length;if(!all&&m>1){const q={};c.getHSL(q);c.setHSL((q.h+(k/(m-1)-.5)*.6+1)%1,.95,.66)}
+    const show=!all||k===Math.min(s.l,s.e-1),ps=[],put=(n,f)=>{const q=D*Math.pow(Math.abs(f)+1e-7,e);return[n[0]*q,n[2]*q,n[1]*q]};
+    if(!s.l){const q=all?3:5,u=Math.cos(1.05),d=Math.sin(1.05);
+      ps.push(track(w=>{const t=w*q,x=Math.cos(t),y=u*Math.sin(t),z=t/q;return put([x*Math.cos(z)-y*Math.sin(z),x*Math.sin(z)+y*Math.cos(z),d*Math.sin(t)],1)},c,all?.13:.2,5000))}
+    else for(const g of all?GUIDE[a[0]].slice(0,1):GUIDE[a[0]])ps.push(track(t=>{const w=Math.sqrt(1-g*g),n=typeof g==='number'?[w*Math.cos(t),w*Math.sin(t),g]:[0,1,2].map(i=>g[0][i]*Math.cos(t)+g[1][i]*Math.sin(t));return put(n,a.f(...n)/a.tip)},c,show&&(all?.13:.2)));
+    for(let j=0;j<h;j++){const p=ps[j?ps.length-1:0];movers.push({p,t:j*.5+(k*.37+si*.23)%1,v:Math.min(all?3.2:5.5,p.len/2.5),back:Math.min(all?3:6,p.len*.3),c})}
+  })});
+}
+function at(p,t,out,k){t-=Math.floor(t);const x=t*p.M,i=(x|0)%p.M,j=(i+1)%p.M,f=x-(x|0),P=p.P;for(let q=0;q<3;q++)out[k+q]=P[i*3+q]+(P[j*3+q]-P[i*3+q])*f}
+const tmp=new Float32Array((TR+1)*3);
+function drive(dt){
+  const lit=movers.length>30?.45:.75;eMat.uniforms.sz.value=movers.length>30?.55:.9;
+  movers.forEach((e,i)=>{e.t=(e.t+dt*e.v/e.p.len)%1;for(let j=0;j<=TR;j++)at(e.p,e.t-j*e.back/e.p.len/TR,tmp,j*3);
+    const c=e.c;eP.set(tmp.subarray(0,3),i*3);eC[i*3]=c.r;eC[i*3+1]=c.g;eC[i*3+2]=c.b;
+    for(let j=0;j<TR;j++){const q=(i*TR+j)*6,f=lit*(1-j/TR)**1.4,g=lit*(1-(j+1)/TR)**1.4;for(let k=0;k<6;k++)tP[q+k]=tmp[j*3+k];
+      tC[q]=c.r*f;tC[q+1]=c.g*f;tC[q+2]=c.b*f;tC[q+3]=c.r*g;tC[q+4]=c.g*g;tC[q+5]=c.b*g}});
+  eG.setDrawRange(0,movers.length);tG.setDrawRange(0,movers.length*TR*2);
+  for(const a of[eG.attributes.position,eG.attributes.color,tG.attributes.position,tG.attributes.color])a.needsUpdate=true;
+}
+const wipe=g=>{for(const m of[...g.children]){g.remove(m);m.geometry.dispose();m.material.dispose()}};
+
+const maxN=()=>Math.max(...subs.map(s=>s.n));
+function build(){
+  if(nuc){scene.remove(nuc);nuc.geometry.dispose();nuc.material.dispose()}
+  st.Z=+st.Z;subs=config(st.Z);for(const s of subs)s.mean=meanR(s,subs,st.Z);
+  Rm=1.06*Math.max(...subs.map(s=>s.mean));wipe(shells);subs.forEach(shell);
+  // Nucleus: one ball per proton and neutron (typical count), enlarged so it can be seen
+  let A=st.Z;if(st.Z>1)for(let i=0;i<20;i++)A=st.Z*(2+.015*Math.pow(A,2/3));A=Math.round(A);
+  const R=.5/Math.cbrt(A);nuc=new THREE.InstancedMesh(new THREE.SphereGeometry(R,12,9),new THREE.MeshLambertMaterial(),A);
+  const M=new THREE.Matrix4(),isP=[...Array(A)].map((_,i)=>i<st.Z);for(let i=A-1;i>0;i--){const j=rnd()*(i+1)|0;[isP[i],isP[j]]=[isP[j],isP[i]]}
+  for(let i=0;i<A;i++){const y=1-2*(i+.5)/A,a=i*2.39996,q=Math.sqrt(1-y*y),d=A>1?.5*Math.cbrt((i*0.618034%1)*.75+.25):0;
+    M.setPosition(q*Math.cos(a)*d,y*d,q*Math.sin(a)*d);nuc.setMatrixAt(i,M);nuc.setColorAt(i,new THREE.Color(isP[i]?'#f2f0ea':'#7d828b'))}
+  scene.add(nuc);
+  if(st.sub!==null&&!subs.some(s=>s.k===st.sub))st.sub=subs[subs.length-1].k,st.m=null;
+  if(typeof st.ring==='number'&&st.ring>maxN())st.ring=maxN();
+  if(st.cl&&st.cl!=='bohr'&&!subs.some(s=>s.k===st.cl))st.cl='bohr';
+  const cs=subs.find(s=>s.k===st.cl);if(cs&&st.cm!==null&&!holds(cs,st.cm))st.cm=null;
+  look();
+}
+const cur=()=>subs.find(s=>s.k===st.sub);
+const holds=(s,k)=>{const c=2*s.l+1;return(k<s.e?1:0)+(k+c<s.e?1:0)};
+function look(){
+  const wave=st.view==='wave',s=cur();
+  if(s&&(st.m===null||!holds(s,st.m)))st.m=holds(s,BEST[s.l])?BEST[s.l]:0;
+  vol.visible=wave&&!!s;shells.visible=wave&&!s;rings.visible=st.view==='ring';electrons();
+  if(s){const a=ANG[s.l][st.m];vol.material=mats[a[0]]||(mats[a[0]]=volMat(a));vU.R.value=tex[s.k]||(tex[s.k]=radial(s.n,s.l));vU.cut.value=st.cut?1:0}
+  wipe(rings);
+  if(st.view==='ring'){if(st.ring===null){const M=maxN();for(let n=1;n<=M;n++)ring(n,1.4+8.2*n/M,Math.min(.55,3/M),.1)}else ring(st.ring==='x'?3.5:st.ring,8,1.9,.2)}
+  ui();
+}
+const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const KEY=`<i style="color:${POS}">Orange</i> and <i style="color:${NEG}">blue</i>`;
+function ui(){
+  const wave=st.view==='wave',nm=EL[st.Z-1][1],s=cur();$('name').textContent=nm;$('pick').value=st.Z;$('prev').disabled=st.Z<2;$('next').disabled=st.Z>117;
+  const by=[...subs].sort((a,b)=>a.n-b.n||a.l-b.l),B=(k,t,on,c)=>`<button data-k="${k}" ${c?`style="--c:${c}"`:''} aria-pressed="${on}">${t}</button>`;
+  $('conf').innerHTML=by.map(s=>`<span style="color:${COL[s.k[1]]}">${s.k}<sup>${s.e}</sup></span>`).join(' ');
+  $('box').innerHTML='';
+  const boxes=(s,sel)=>{if(s&&s.l)$('box').innerHTML=ANG[s.l].map((a,k)=>{const e=holds(s,k);return`<button data-m="${k}" ${e?'':'disabled'} style="--c:${COL[s.k[1]]}${e?'':';opacity:.4'}" aria-pressed="${sel===k}" aria-label="${s.k} ${a[0]}, ${pl(e,'electron')}"><b>${['–','↑','↑↓'][e]}</b><span>${a[0]}</span></button>`}).join('');};
+  if(wave){
+    $('subs').innerHTML=B('','Whole atom',!s)+by.map(q=>B(q.k,q.k,q===s,COL[q.k[1]])).join('');
+    boxes(s,st.m);
+    if(s){const a=ANG[s.l][st.m],r=s.n-s.l-1,pm=s.mean*52.9;
+      $('info').innerHTML=`${s.k}${s.l?' '+a[0]:''} is ${a[2]}. ${KEY} are its two opposite phases. It has ${s.n===1?'no nodes':[s.l&&pl(s.l,s.l>1?'flat or cone-shaped node':'flat node'),r&&pl(r,'spherical node')].filter(Boolean).join(' and ')}${s.n===1?'':' that never move'}. Average distance: about ${pm<10?pm.toFixed(1):Math.round(pm)} pm.`;
+      $('note').textContent='The wave flips in place; nothing travels. The faint grey haze is the electron’s probability cloud, which stays still. Time is slowed enormously, and layer brightness is evened out.'}
+    else{$('info').textContent=`${nm} has ${pl(st.Z,'electron')}. Each surface is one subshell’s standing wave: gold is s, red is p, blue is d, green is f. The colour turns paler in the opposite phase.`;
+      $('note').textContent=`One wave is drawn per subshell. ${st.real?'Distances are to scale; the nucleus is enlarged.':'Distances are squeezed so the inner waves stay visible.'} Tap a subshell to see its full 3D wave.`}
+  }else if(st.view==='path'){
+    const q=subs.find(s=>s.k===st.cl);
+    $('subs').innerHTML=B('bohr','Circular rings',st.cl==='bohr')+B('','Orbital paths',st.cl==='')+by.map(x=>B(x.k,x.k,x===q,COL[x.k[1]])).join('');boxes(q,st.cm);
+    if(st.cl==='bohr'){$('info').textContent=`${nm}’s shells hold ${[...Array(maxN())].map((_,i)=>subs.filter(s=>s.n===i+1).reduce((a,s)=>a+s.e,0)).join(', ')} electrons, from the inside out.`;
+      $('note').textContent='This is the classical picture from Bohr’s 1913 model: easy to read, but electrons don’t really circle like planets. Ring sizes are not to scale.'}
+    else{$('info').textContent=q?`${q.k} holds ${pl(q.e,'electron')}. Each one glides along the average path of its orbital${q.l?'. Tap a box to see one orbital alone':''}.`:`All ${pl(st.Z,'electron')} gliding along the shape of ${st.Z<3?'the':'their'} orbital${st.Z<3?'':'s'}. Gold is s, red is p, blue is d, green is f.`;
+      $('note').textContent='Each path has the orbital’s shape, drawn at its average distance from the nucleus. Real electrons have no fixed path.'}
+  }else{
+    const M=maxN(),r=st.ring;
+    $('subs').innerHTML=B('','All shells',r===null)+[...Array(M)].map((_,i)=>B(i+1,'n = '+(i+1),r===i+1)).join('')+B('x','Doesn’t fit',r==='x');
+    $('info').textContent=r===null?`${nm} has ${pl(M,'shell')}. Shell n carries exactly n whole wavelengths around its ring.`:r==='x'?'Here 3.5 wavelengths are forced round the ring. The ends don’t meet, so the wave would cancel itself out. That is why in-between energy levels don’t exist.':`Shell ${r}: exactly ${pl(r,'whole wavelength')} ${r===1?'fits':'fit'} around the ring, so the ends join up. The ${2*r} white dots are nodes, which never move.`;
+    $('note').textContent='This is de Broglie’s 1920s model. It explains why only certain levels are allowed, but it is flat. The 3D wave replaced it. Ring sizes are not to scale.';
+  }
+  $('vwave').setAttribute('aria-pressed',wave);$('vring').setAttribute('aria-pressed',st.view==='ring');$('vpath').setAttribute('aria-pressed',st.view==='path');
+  $('cut').hidden=!wave||!s;$('real').hidden=!(wave&&!s||st.view==='path'&&st.cl==='');for(const k of['cut','real'])$(k).setAttribute('aria-pressed',st[k]);
+  $('tour').setAttribute('aria-pressed',tour);$('play').textContent=st.play?'Pause':'Play';
+  $('speed').value=st.speed;$('spd').textContent=+(2**st.speed).toFixed(2)+'×';
+  const b=$('subs').querySelector('[aria-pressed=true]');if(b)$('subs').scrollTo({left:b.offsetLeft-$('subs').offsetLeft-120,behavior:calm?'auto':'smooth'});
+}
+// s waves with inner layers open sliced, since the outer layer would hide the rest
+function go(k,m=null){st.sub=k;st.m=m;const s=cur();st.cut=!!s&&s.l===0&&s.n>1;look()}
+const setZ=z=>{st.Z=Math.max(1,Math.min(118,z));build()};
+$('pick').innerHTML=EL.map((e,i)=>`<option value="${i+1}">${i+1}  ${e[1]} (${e[0]})</option>`).join('');
+$('pick').onchange=e=>setZ(+e.target.value);$('prev').onclick=()=>setZ(st.Z-1);$('next').onclick=()=>setZ(st.Z+1);
+$('subs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tour=false;const k=b.dataset.k;if(st.view==='wave')go(k||null);else if(st.view==='path'){st.cl=k;st.cm=null;look()}else{st.ring=k===''?null:k==='x'?'x':+k;look()}};
+$('box').onclick=e=>{const b=e.target.closest('button');if(b){tour=false;const m=+b.dataset.m;if(st.view==='path')st.cm=st.cm===m?null:m;else st.m=m;look()}};
+$('play').onclick=()=>{st.play=!st.play;ui()};
+$('speed').oninput=e=>{st.speed=+e.target.value;$('spd').textContent=+(2**st.speed).toFixed(2)+'×'};
+$('cut').onclick=()=>{st.cut=!st.cut;look()};$('real').onclick=()=>{st.real=!st.real;look()};
+for(const[i,v]of[['vwave','wave'],['vring','ring'],['vpath','path']])$(i).onclick=()=>{st.view=v;tour=false;look();refit()};
+const stops=()=>st.view==='path'?['bohr','',...[...subs].sort((a,b)=>a.n-b.n||a.l-b.l).map(s=>s.k)]:st.view==='ring'?[...Array(maxN())].map((_,i)=>i+1).concat('x'):[...subs].sort((a,b)=>a.n-b.n||a.l-b.l).flatMap(s=>ANG[s.l].map((_,k)=>[s.k,k]).filter(([,k])=>holds(s,k)));
+const visit=x=>{if(Array.isArray(x))go(...x);else if(st.view==='path'){st.cl=x;st.cm=null;look()}else{st.ring=x;look()}};
+$('tour').onclick=()=>{tour=!tour;if(tour){ti=0;tourT=0;st.play=true;visit(stops()[0])}else ui()};
+
+const refit=()=>{const half=Math.tan(cam.fov*Math.PI/360)*Math.min(1,cam.aspect);fly=10*1.12/half};
+function size(){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();ePx.value=h*ren.getPixelRatio()/(2*Math.tan(cam.fov*Math.PI/360));refit()}
+const ro=new ResizeObserver(size);
+let last=0,slow=0;
+function frame(now){
+  requestAnimationFrame(frame);const raw=(now-last)/1000||0,dt=Math.min(.05,raw);last=now;
+  if(raw>.045&&raw<1&&dpr>.75){if(++slow>40){slow=0;dpr=Math.max(.75,dpr-.25);ren.setPixelRatio(dpr);size();fly=null}}else slow=Math.max(0,slow-1);
+  if(st.play)T+=dt*2**st.speed*1.8;
+  const want=st.real?1:.3;pw+=(want-pw)*Math.min(1,dt*4);
+  if(tour&&(tourT+=dt)>5){tourT=0;const s=stops();ti=(ti+1)%s.length;visit(s[ti])}
+  eDots.visible=trail.visible=st.view==='path';if(st.view==='path')drive(st.play?dt*2**st.speed:0);
+  vU.c.value=Math.cos(T);cam.getWorldDirection(vU.fw.value);
+  for(const m of shells.children){m.material.uniforms.D.value=10*Math.pow(m.s.mean/Rm,pw);m.material.uniforms.c.value=Math.cos(T*m.w+m.ph)}
+  for(const m of rings.children)if(m.isMesh&&!m.still)m.material.uniforms.c.value=Math.cos(T);
+  nuc.scale.setScalar(st.view==='ring'||st.view==='path'&&st.cl==='bohr'?1:st.view==='path'&&st.cl===''?.5:st.sub===null?Math.min(.75,10*Math.pow(subs[0].mean/Rm,pw)*.42):.45);nuc.rotation.y+=dt*.3;
+  ctl.update();
+  if(fly){const d=cam.position.length(),n=d+(fly-d)*(calm?1:Math.min(1,dt*3.5));cam.position.multiplyScalar(n/d);if(Math.abs(n-fly)<.01*fly)fly=null}
+  ren.render(scene,cam);
+}
+window.claude?.hot?.snapshot?.(()=>st);
+build();ro.observe($('stage'));requestAnimationFrame(frame);
+}
+</script><script>if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body></html>
