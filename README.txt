@@ -17,4 +17,4 @@ If you change any file, also change atom-v1 to atom-v2 in sw.js. Then upload aga
 
 three.js is used under the MIT licence.
 
-Co-authored-by: Claude <noreply@anthropic.com>
+Built by Navtejveer Singh with Claude (Anthropic).
