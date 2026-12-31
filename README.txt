@@ -1,20 +1,34 @@
-ELECTRON ORBITAL ATOM - offline app
+# 3D Interactive Atom Structure
 
-TRY IT ON A PC
-Unzip, then open index.html in a browser. It works without internet.
+Explore any of the 118 elements in 3D and see how electrons behave around the nucleus. Works offline on phones and computers.
 
-INSTALL IT ON PHONES AND PCS
-1. Upload every file in this folder to a web host that uses https, such as Netlify or GitHub Pages.
-2. Open the link once while online.
-   iPhone: Safari > Share > Add to Home Screen
-   Android: Chrome > menu > Add to Home screen / Install
-   Windows, Linux: Chrome or Edge > install icon in the address bar
-   Mac: Safari > File > Add to Dock, or Chrome's install icon
-3. Open it once from its icon while online. After that it works offline.
+**[Open the live app](https://navtejveersingh.github.io/3d-interactive-atom-structure/)**
 
-UPDATING
-If you change any file, also change atom-v1 to atom-v2 in sw.js. Then upload again.
+## Three ways to see an atom
 
-three.js is used under the MIT licence.
+- **Wave:** s, p, d and f orbitals as 3D standing waves, with nodes that stay still
+- **de Broglie:** whole wavelengths fitted around a ring, and what happens when they don't fit
+- **Electrons:** classic circular shells, or electrons gliding along orbital-shaped paths
 
-Built by Navtejveer Singh with Claude (Anthropic).
+## Features
+
+- Isolate any subshell or single orbital
+- Drag to rotate, pinch or scroll to zoom
+- Change the speed, pause, or take an automatic tour
+- Cut orbitals open to see their inner layers
+
+## Install
+
+Open the live app once while online, then:
+
+- **Android:** Chrome menu > Add to Home screen
+- **iPhone:** Safari > Share > Add to Home Screen
+- **Computer:** install icon in the Chrome or Edge address bar
+
+## Accuracy
+
+Orbital shapes come from hydrogen-like wave equations, and sizes are estimates based on Slater's rules. The nucleus is enlarged and time is slowed down. Real electrons have no fixed path, so the moving electrons are a simplified picture.
+
+## Credits
+
+Built by Navtejveer Singh with Claude (Anthropic). Uses [three.js](https://threejs.org) under the MIT licence.
