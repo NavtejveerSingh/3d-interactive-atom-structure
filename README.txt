@@ -2,7 +2,7 @@
 
 Explore any of the 118 elements in 3D and see how electrons behave around the nucleus. Works offline on phones and computers.
 
-**[Open the live app](https://navtejveersingh.github.io/3d-interactive-atom-structure/)**
+[Open the live app](https://navtejveersingh.github.io/3d-interactive-atom-structure/)
 
 ## Three ways to see an atom
 
